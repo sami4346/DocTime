@@ -1,6 +1,6 @@
 import React from 'react';
 import { PiTrademarkRegisteredLight } from 'react-icons/pi';
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 
 const Doctor = ({ doctor }) => {
     const { image, name, experience, education, speciality, hospital, registration_number, available_days } = doctor;
@@ -13,9 +13,12 @@ const Doctor = ({ doctor }) => {
             <div className="card bg-base-100 w-80 md:w-96 shadow-sm p-8 rounded-2xl">
                 <figure className='rounded-2xl'>
                     <img
-                        className='w-full h-[248px] rounded-2xl'
-                        src={image}
-                        alt="Doctor Image" />
+                        className='w-full h-[248px] rounded-2xl object-cover'
+                        src={image && image.startsWith('data:') ? image : (image || "/images/default-doctor.png")}
+                        alt={name}
+                        onError={(e) => {
+                            e.target.src = "/images/default-doctor.png";
+                        }}/>
                 </figure>
                 <div className="card-body p-0 mt-3">
                     <div className='flex gap-2 mb-2'>
@@ -32,7 +35,7 @@ const Doctor = ({ doctor }) => {
 
                     <p className='mb-2 flex gap-2 items-center font-medium text-[18px] opacity-70'><PiTrademarkRegisteredLight size={30} />Reg No: {registration_number}</p>
                     <div>
-                        <Link to={`/doctorDetails/${registration_number}`}><button
+                        <Link to={`/doctorDetails/${doctor.uid}`}><button
                             className="btn btn-outline btn-primary w-full rounded-4xl text-[20px] text-[#176AE5] font-bold border-[#176AE5] hover:bg-[#176AE5] hover:text-white">
                             View Details</button></Link>
                     </div>

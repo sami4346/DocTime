@@ -8,6 +8,9 @@ const UserSchema = new mongoose.Schema({
     phone: { type: String },
     address: { type: String },
     medicalHistory: { type: String },
+    age: { type: Number },
+    gender: { type: String, enum: ['male', 'female', 'other'] },
+    role: { type: String, enum: ['patient', 'user', 'admin', 'doctor'], default: 'patient' },
     createdAt: { type: Date, default: Date.now },
     updatedAt: { type: Date, default: Date.now }
 });

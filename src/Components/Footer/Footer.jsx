@@ -1,14 +1,14 @@
 import React from 'react';
 import { FaFacebookF, FaGithub, FaInstagram, FaLinkedin, FaTwitter, FaYoutube } from 'react-icons/fa';
-import { NavLink } from 'react-router';
+import { NavLink } from 'react-router-dom';
 
 const Footer = () => {
 
     const links = <>
-        <NavLink to="/"><a className="link link-hover font-medium hover:text-[#176AE5]">Home</a></NavLink>
-        <NavLink to="/my-bookings"><a className="link link-hover font-medium hover:text-[#176AE5]">My-Bookings</a></NavLink>
-        <NavLink to="/blogs"><a className="link link-hover font-medium hover:text-[#176AE5]">Blogs</a></NavLink>
-        <NavLink to="/contactUs"><a className="link link-hover font-medium hover:text-[#176AE5]">Contact Us</a></NavLink>
+        <NavLink to="/" className="link link-hover font-medium hover:text-[#176AE5]">Home</NavLink>
+        <NavLink to="/my-bookings" className="link link-hover font-medium hover:text-[#176AE5]">My-Bookings</NavLink>
+        <NavLink to="/blogs" className="link link-hover font-medium hover:text-[#176AE5]">Blogs</NavLink>
+        <NavLink to="/contactUs" className="link link-hover font-medium hover:text-[#176AE5]">Contact Us</NavLink>
     </>
 
 
@@ -18,8 +18,8 @@ const Footer = () => {
                 {/* Logo + Title */}
                 <nav>
                     <div className='flex items-center justify-center '>
-                        <img className=' h-[46px] w-[46px]' src="logo.png" alt="Logo" />
-                        <a className="btn btn-ghost text-[32px] font-extrabold hover:bg-[#176AE5] hover:text-white ">DocTime</a>
+                        <img className='h-[46px] w-[46px]' src="logo.png" alt="Logo" />
+                        <span className="btn btn-ghost text-[32px] font-extrabold hover:bg-[#176AE5] hover:text-white">DocTime</span>
                     </div>
                 </nav>
                 {/* Links */}
@@ -28,23 +28,7 @@ const Footer = () => {
                         {links}
                     </div>
                 </nav>
-                {/* Social Links */}
-                <nav>
-                    <div className="grid grid-flow-col gap-6">
-                        <a href="https://www.facebook.com/shahariat.hossen.524" target="_blank" rel="noopener noreferrer">
-                            <FaFacebookF size={36} className='hover:scale-140 hover:cursor-pointer duration-300' color="#1877F2" />
-                        </a>
-                        <a href="https://www.linkedin.com/in/shahariat-hossen-045456279/" target="_blank" rel="noopener noreferrer">
-                            <FaLinkedin size={36} className='hover:scale-140 hover:cursor-pointer duration-300' color="#0A66C2" />
-                        </a>
-                        <a href="https://github.com/Shashuvo" target="_blank" rel="noopener noreferrer">
-                            <FaGithub size={36} className='hover:scale-140 hover:cursor-pointer duration-300' color="#333" />
-                        </a>
-                        <a href="https://www.instagram.com/o__shuv__o/?__pwa=1" target="_blank" rel="noopener noreferrer">
-                            <FaInstagram size={36} className='hover:scale-140 hover:cursor-pointer duration-300' color="#E1306C" />
-                        </a>
-                    </div>
-                </nav>
+                
                 {/* copyrights */}
                 <aside>
                     <p className='opacity-70 text-[18px]'>Copyright © {new Date().getFullYear()} - All right reserved by DocTime</p>

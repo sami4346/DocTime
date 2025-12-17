@@ -2,10 +2,10 @@ import React from 'react';
 import AppointmentListCard from '../AppointmentListCard/AppointmentListCard';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
-const AppointmentList = ({ appointmentList, onCancel }) => {
-    const doctorData = appointmentList.map((doctor) => ({
-        name: doctor.name,
-        fee: parseInt(doctor.fee)
+const AppointmentList = ({ appointmentList, onCancel, onReschedule }) => {
+    const doctorData = appointmentList.map((appt) => ({
+        name: appt.doctorName || appt.doctorUid,
+        fee: Number(appt.fee || 0)
     }));
 
     const randomColor = () => {
@@ -66,7 +66,14 @@ const AppointmentList = ({ appointmentList, onCancel }) => {
 
             <div>
                 {
-                    appointmentList.map(appointment => <AppointmentListCard key={appointment.id} onCancel={onCancel} appointment={appointment}></AppointmentListCard>)
+                    appointmentList.map(appointment => (
+                        <AppointmentListCard 
+                            key={appointment._id || appointment.id} 
+                            onCancel={onCancel} 
+                            onReschedule={onReschedule}
+                            appointment={appointment}
+                        />
+                    ))
                 }
             </div>
         </div>

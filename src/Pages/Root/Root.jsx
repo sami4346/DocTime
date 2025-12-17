@@ -11,7 +11,7 @@ const Root = () => {
     return (
         <div className='bg-[#EFEFEF]'>
             <ScrollToTop></ScrollToTop>
-            {location.pathname !== "/contactUs" && <Navbar></Navbar>}
+            {location.pathname !== "/contactUs" && location.pathname !== "/forgot-password" && location.pathname !== "/login" && location.pathname !== "/register" && <Navbar></Navbar>}
             {
                 isLoading && (
                     <div className="fixed inset-0 flex justify-center items-center bg-black/40 z-50">
@@ -20,7 +20,7 @@ const Root = () => {
                 )
             }
             <Outlet key={location.pathname}></Outlet>
-            {location.pathname !== "/contactUs" && <Footer></Footer>}
+            {location.pathname !== "/contactUs" && location.pathname !== "/forgot-password" && location.pathname !== "/login" && location.pathname !== "/register" && <Footer></Footer>}
         </div>
     );
 };
