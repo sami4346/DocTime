@@ -489,7 +489,7 @@ const Profile = () => {
                             <div className="flex justify-center">
                                 <div className="w-32 h-32 rounded-full overflow-hidden">
                                     <img
-                                        src={formData.photoURL || user?.photoURL || "https://via.placeholder.com/128"}
+                                        src={formData.photoURL || user?.photoURL || "/images/default-doctor.png"}
                                         alt="Profile"
                                         className="w-full h-full object-cover"
                                     />

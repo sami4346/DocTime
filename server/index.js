@@ -32,6 +32,21 @@ const Review = require('./models/Review');
 const Appointment = require('./models/Appointment');
 const ContactMessage = require('./models/ContactMessage');
 
+// Simple revoke guard based on stored user record
+async function assertNotRevoked(uid, res) {
+    if (!uid) return true;
+    try {
+        const u = await User.findOne({ uid });
+        if (u && u.revoked) {
+            res.status(403).json({ error: 'Access revoked' });
+            return false;
+        }
+    } catch (e) {
+        console.warn('Revoke check failed', e.message);
+    }
+    return true;
+}
+
 // Connect to MongoDB
 const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/doctime';
 console.log('Attempting to connect to MongoDB...');
@@ -208,6 +223,8 @@ app.post('/api/doctors', async (req, res) => {
             return res.status(400).json({ error: `Missing required fields: ${missing.join(', ')}` });
         }
 
+        if (!(await assertNotRevoked(doctorData.uid, res))) return;
+
         // Check if registration number already exists
         const existingDoctor = await Doctor.findOne({ registration_number: doctorData.registration_number });
         if (existingDoctor) {
@@ -246,6 +263,8 @@ app.put('/api/doctors/:uid', async (req, res) => {
     try {
         const { uid } = req.params;
         const updateData = req.body;
+
+        if (!(await assertNotRevoked(uid, res))) return;
         
         // Don't allow updating registration number or verification status through this endpoint
         delete updateData.registration_number;
@@ -363,6 +382,9 @@ app.post('/api/appointments', async (req, res) => {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
+        if (!(await assertNotRevoked(patientUid, res))) return;
+        if (!(await assertNotRevoked(doctorUid, res))) return;
+
         // Load doctor to validate availability and enrich payload
         const doctor = await Doctor.findOne({ uid: doctorUid });
         if (!doctor) {
@@ -390,7 +412,7 @@ app.post('/api/appointments', async (req, res) => {
             doctorUid,
             appointmentDate: { $gte: startOfDay, $lte: endOfDay },
             timeSlot,
-            status: { $ne: 'cancelled' }
+            status: { $nin: ['cancelled', 'no-show'] }
         });
         if (existing) {
             return res.status(409).json({ error: 'Selected time slot is already booked' });
@@ -426,9 +448,21 @@ app.get('/api/appointments', async (req, res) => {
         const { patientUid, status } = req.query;
         const query = {};
         if (patientUid) query.patientUid = patientUid;
+        if (patientUid && !(await assertNotRevoked(patientUid, res))) return;
         if (status) query.status = status;
         const appts = await Appointment.find(query).sort({ appointmentDate: 1 });
         res.json(appts);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Server error' });
+    }
+});
+
+app.get('/api/appointments/:id', async (req, res) => {
+    try {
+        const appt = await Appointment.findById(req.params.id);
+        if (!appt) return res.status(404).json({ error: 'Appointment not found' });
+        res.json(appt);
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: 'Server error' });
@@ -533,7 +567,7 @@ app.put('/api/appointments/:id/reschedule', async (req, res) => {
             doctorUid: appt.doctorUid,
             appointmentDate: { $gte: startOfDay, $lte: endOfDay },
             timeSlot,
-            status: { $ne: 'cancelled' },
+            status: { $nin: ['cancelled', 'no-show'] },
             _id: { $ne: appt._id }
         });
         if (conflict) {
@@ -595,6 +629,7 @@ app.post('/api/reviews', async (req, res) => {
     try {
         const { doctorUid, patientUid, ratings, comment } = req.body;
         if (!doctorUid || !patientUid || !ratings) return res.status(400).json({ error: 'Missing fields' });
+        if (!(await assertNotRevoked(patientUid, res))) return;
         const review = new Review({ doctorUid, patientUid, ratings, comment });
         await review.save();
         res.status(201).json(review);
@@ -641,6 +676,7 @@ app.get('/api/reviews/:doctorUid/average', async (req, res) => {
 app.get('/api/doctor/:uid/appointments', async (req, res) => {
     try {
         const { uid } = req.params;
+        if (!(await assertNotRevoked(uid, res))) return;
         const { start, end } = req.query;
         const query = { doctorUid: uid };
         if (start || end) {
@@ -660,6 +696,7 @@ app.put('/api/appointments/:id/accept', async (req, res) => {
     try {
         const appt = await Appointment.findByIdAndUpdate(req.params.id, { $set: { status: 'accepted' } }, { new: true });
         if (!appt) return res.status(404).json({ error: 'Appointment not found' });
+        if (!(await assertNotRevoked(appt.doctorUid, res))) return;
         await sendEmail(appt.patientEmail, 'Appointment Accepted', `Your appointment on ${new Date(appt.appointmentDate).toLocaleString()} at ${appt.timeSlot} was accepted.`);
         res.json(appt);
     } catch (err) {
@@ -678,8 +715,10 @@ app.put('/api/appointments/:id/visit', async (req, res) => {
         if (notes !== undefined) updates.notes = notes;
         if (diagnosis !== undefined) updates.diagnosis = diagnosis;
         if (visitStatus === 'checked') updates.status = 'completed';
+        if (visitStatus === 'no-show') updates.status = 'no-show';
         const appt = await Appointment.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true });
         if (!appt) return res.status(404).json({ error: 'Appointment not found' });
+        if (!(await assertNotRevoked(appt.doctorUid, res))) return;
         res.json(appt);
     } catch (err) {
         console.error(err);

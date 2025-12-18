@@ -67,6 +67,25 @@ const AdminDashboard = () => {
         }
     };
 
+    const handleToggleAccess = async (uid, revoked) => {
+        try {
+            const response = await fetch(`${import.meta.env.VITE_API_BASE || 'http://localhost:5000'}/api/users/${uid}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ revoked })
+            });
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err.error || 'Failed to update access');
+            }
+            const updated = await response.json();
+            setUsers(prev => prev.map(u => u.uid === uid ? updated : u));
+        } catch (e) {
+            console.error('Failed to toggle access', e);
+            setError(e.message || 'Failed to update access');
+        }
+    };
+
     if (checkingAdmin) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -319,6 +338,8 @@ const AdminDashboard = () => {
                                         <th className="px-6 py-3 border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
                                         <th className="px-6 py-3 border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
                                         <th className="px-6 py-3 border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
+                                        <th className="px-6 py-3 border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Access</th>
+                                        <th className="px-6 py-3 border-b text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-gray-200">
@@ -357,11 +378,25 @@ const AdminDashboard = () => {
                                                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
                                                 </div>
                                             </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 py-1 text-xs font-semibold rounded-full ${user.revoked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                                                    {user.revoked ? 'Revoked' : 'Active'}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                                <button
+                                                    className={`btn btn-xs ${user.revoked ? 'btn-success' : 'btn-error'}`}
+                                                    onClick={() => handleToggleAccess(user.uid, !user.revoked)}
+                                                    disabled={loading}
+                                                >
+                                                    {user.revoked ? 'Unrevoke' : 'Revoke'}
+                                                </button>
+                                            </td>
                                         </tr>
                                     ))}
                                     {filteredUsers.length === 0 && (
                                         <tr>
-                                            <td colSpan="5" className="px-6 py-4 text-center text-gray-500">
+                                            <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
                                                 {userSearchTerm ? 'No users found matching your search' : 'No users found'}
                                             </td>
                                         </tr>

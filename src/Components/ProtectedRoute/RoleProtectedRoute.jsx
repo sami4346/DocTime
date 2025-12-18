@@ -3,10 +3,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 
 const RoleProtectedRoute = ({ children, allowedRoles = [] }) => {
-    const { user, loading } = useAuth();
+    const { user, loading, logout } = useAuth();
     const location = useLocation();
     const [userRole, setUserRole] = useState(null);
     const [roleLoading, setRoleLoading] = useState(true);
+    const [revoked, setRevoked] = useState(false);
 
     useEffect(() => {
         const loadUserRole = async () => {
@@ -19,6 +20,11 @@ const RoleProtectedRoute = ({ children, allowedRoles = [] }) => {
                 const res = await fetch(`${import.meta.env.VITE_API_BASE || 'http://localhost:5000'}/api/users/${user.uid}`);
                 if (res.ok) {
                     const userData = await res.json();
+                    if (userData?.revoked) {
+                        setRevoked(true);
+                        await logout();
+                        return;
+                    }
                     setUserRole(userData?.role || 'user');
                     // Check if admin by email
                     if (user.email === 'admin@doctime.com') {
@@ -40,6 +46,22 @@ const RoleProtectedRoute = ({ children, allowedRoles = [] }) => {
         return (
             <div className="min-h-screen flex justify-center items-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div>
+            </div>
+        );
+    }
+
+    if (revoked) {
+        return (
+            <div className="min-h-screen flex flex-col justify-center items-center text-center p-6">
+                <h1 className="text-2xl font-bold mb-2">Access revoked</h1>
+                <p className="text-gray-600 mb-4">
+                    Your account has been revoked. If you have any questions, feel free to contact us at{' '}
+                    <a className="text-blue-600 underline" href="/contactUs">this link</a>.
+                </p>
+                <div className="flex gap-3">
+                    <a href="/contactUs" className="btn btn-primary">Contact Us</a>
+                    <a href="/login" className="btn">Back to Login</a>
+                </div>
             </div>
         );
     }

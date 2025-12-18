@@ -10,7 +10,7 @@ const Login = () => {
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
-    const { login, signInWithGoogle } = useAuth();
+    const { login, signInWithGoogle, revokedMessage, clearRevokedMessage } = useAuth();
 
     const from = location.state?.from?.pathname || '/';
 
@@ -19,6 +19,7 @@ const Login = () => {
 
         try {
             setError('');
+            clearRevokedMessage();
             setLoading(true);
             await login(email, password);
             navigate(from, { replace: true });
@@ -32,6 +33,7 @@ const Login = () => {
     async function handleGoogleSignIn() {
         try {
             setError('');
+            clearRevokedMessage();
             setLoading(true);
             await signInWithGoogle();
             navigate(from, { replace: true });
@@ -53,6 +55,14 @@ const Login = () => {
                 {error && (
                     <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
                         <span className="block sm:inline">{error}</span>
+                    </div>
+                )}
+                {revokedMessage && (
+                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                        <span className="block sm:inline">
+                            Your account has been revoked. If you have questions, please contact us at{' '}
+                            <a href="/contactUs" className="font-semibold underline">this link</a>.
+                        </span>
                     </div>
                 )}
                 <form className="mt-8 space-y-6" onSubmit={handleSubmit}>

@@ -11,6 +11,28 @@ const AppointmentListCard = ({ appointment, onCancel, onReschedule, onUpdate }) 
     const [bookedSlots, setBookedSlots] = useState([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
     const [availableTimeSlots, setAvailableTimeSlots] = useState([]);
+    const downloadFile = (file) => {
+        try {
+            const byteCharacters = atob(file.data);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], { type: file.mimetype || 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = file.filename || 'file';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (e) {
+            // Fallback: open in new tab if download fails
+            window.open(`data:${file.mimetype};base64,${file.data}`, '_blank');
+        }
+    };
 
     const generateSlots = (hours) => {
         const start = hours?.start || '09:00';
@@ -222,17 +244,17 @@ const AppointmentListCard = ({ appointment, onCancel, onReschedule, onUpdate }) 
                                                         src={`data:${file.mimetype};base64,${file.data}`} 
                                                         alt={file.filename} 
                                                         className='w-24 h-24 object-cover border rounded cursor-pointer'
-                                                        onClick={() => window.open(`data:${file.mimetype};base64,${file.data}`, '_blank')}
+                                                        onClick={() => downloadFile(file)}
                                                     />
                                                 ) : (
-                                                    <a 
+                                                    <button 
                                                         key={idx} 
-                                                        href={`data:${file.mimetype};base64,${file.data}`} 
-                                                        download={file.filename} 
+                                                        type='button'
+                                                        onClick={() => downloadFile(file)}
                                                         className='btn btn-xs btn-outline'
                                                     >
-                                                        📄 {file.filename}
-                                                    </a>
+                                                        {file.filename || 'Download file'}
+                                                    </button>
                                                 )
                                             ))}
                                         </div>
@@ -249,17 +271,17 @@ const AppointmentListCard = ({ appointment, onCancel, onReschedule, onUpdate }) 
                                                         src={`data:${file.mimetype};base64,${file.data}`} 
                                                         alt={file.filename} 
                                                         className='w-24 h-24 object-cover border rounded cursor-pointer'
-                                                        onClick={() => window.open(`data:${file.mimetype};base64,${file.data}`, '_blank')}
+                                                        onClick={() => downloadFile(file)}
                                                     />
                                                 ) : (
-                                                    <a 
+                                                    <button 
                                                         key={idx} 
-                                                        href={`data:${file.mimetype};base64,${file.data}`} 
-                                                        download={file.filename} 
+                                                        type='button'
+                                                        onClick={() => downloadFile(file)}
                                                         className='btn btn-xs btn-outline'
                                                     >
-                                                        📄 {file.filename}
-                                                    </a>
+                                                        {file.filename || 'Download file'}
+                                                    </button>
                                                 )
                                             ))}
                                         </div>
@@ -270,8 +292,6 @@ const AppointmentListCard = ({ appointment, onCancel, onReschedule, onUpdate }) 
                     </div>
                 )}
 
-                <div className=' border-b-2 border-dashed border-black/20 w-full my-4'></div>
-                
                 {/* Reschedule Form */}
                 {showRescheduleForm && (
                     <div className='mb-4 p-4 bg-gray-50 rounded-lg'>

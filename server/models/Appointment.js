@@ -17,7 +17,7 @@ const AppointmentSchema = new mongoose.Schema({
   appointmentDate: { type: Date, required: true },
   timeSlot: { type: String, required: true },
   reason: { type: String },
-  status: { type: String, enum: ['pending', 'accepted', 'cancelled', 'completed'], default: 'pending' },
+  status: { type: String, enum: ['pending', 'accepted', 'cancelled', 'completed', 'no-show'], default: 'pending' },
   visitStatus: { type: String, enum: ['pending', 'checked', 'no-show'], default: 'pending' },
   notes: { type: String },
   diagnosis: { type: String },

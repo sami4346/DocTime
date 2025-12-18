@@ -9,11 +9,47 @@ const DoctorDashboard = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('schedule'); // 'schedule' | 'patients'
+  const [tab, setTab] = useState('schedule'); // 'schedule' | 'pending' | 'history' | 'patients'
   const [view, setView] = useState('all'); // 'daily' | 'weekly' | 'all'
   const [date, setDate] = useState(() => new Date().toISOString().slice(0,10));
   const [patientFilter, setPatientFilter] = useState(null); // { uid, email } or null
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'accepted' | 'completed' | 'cancelled'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'accepted' | 'completed' | 'cancelled' | 'no-show'
+
+  const isHistoryAppointment = (appt) => (
+    ['cancelled', 'completed'].includes(appt.status) || appt.visitStatus === 'no-show'
+  );
+
+  const isSameDay = (d1, d2) => {
+    const a = new Date(d1); const b = new Date(d2);
+    return a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate();
+  };
+
+  const today = new Date();
+  const todayIso = today.toISOString();
+
+  const activeAppointments = useMemo(
+    () => appointments.filter(a => !isHistoryAppointment(a)),
+    [appointments]
+  );
+  const pendingAppointments = useMemo(
+    () => activeAppointments.filter(a => a.status === 'pending'),
+    [activeAppointments]
+  );
+  const nonPendingActive = useMemo(
+    () => activeAppointments.filter(a => a.status !== 'pending'),
+    [activeAppointments]
+  );
+
+  const historyAppointments = useMemo(
+    () => appointments.filter(a => isHistoryAppointment(a)).sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate)),
+    [appointments]
+  );
+
+  useEffect(() => {
+    setStatusFilter('all');
+  }, [tab]);
 
   const range = useMemo(() => {
     if (view === 'all') {
@@ -75,8 +111,8 @@ const DoctorDashboard = () => {
         headers: { 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
       });
-      if (!res.ok) throw new Error('Action failed');
-      const updated = await res.json();
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || 'Action failed');
       // Refresh the full list to ensure consistency
       await refreshAppointments();
     } catch (e) {
@@ -112,11 +148,20 @@ const DoctorDashboard = () => {
   };
 
   const filteredAppointments = useMemo(() => {
-    let filtered = [...appointments];
+    const base = tab === 'history'
+      ? historyAppointments
+      : tab === 'pending'
+        ? pendingAppointments
+        : nonPendingActive;
+    let filtered = [...base];
     
     // Apply status filter
     if (statusFilter !== 'all') {
-      filtered = filtered.filter(a => a.status === statusFilter);
+      if (statusFilter === 'no-show') {
+        filtered = filtered.filter(a => a.visitStatus === 'no-show');
+      } else {
+        filtered = filtered.filter(a => a.status === statusFilter);
+      }
     }
     
     // Apply patient filter
@@ -128,22 +173,34 @@ const DoctorDashboard = () => {
     }
     
     return filtered;
-  }, [appointments, patientFilter, statusFilter]);
+  }, [nonPendingActive, historyAppointments, pendingAppointments, patientFilter, statusFilter, tab]);
 
-  const grouped = useMemo(() => {
+  const todayAppointments = useMemo(
+    () => filteredAppointments.filter(a => isSameDay(a.appointmentDate, todayIso)),
+    [filteredAppointments, todayIso]
+  );
+  const upcomingAppointments = useMemo(
+    () => filteredAppointments.filter(a => !isSameDay(a.appointmentDate, todayIso)),
+    [filteredAppointments, todayIso]
+  );
+
+  const groupByDate = (list, { descending = false } = {}) => {
     const map = new Map();
-    for (const a of filteredAppointments) {
+    for (const a of list) {
       const key = new Date(a.appointmentDate).toDateString();
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(a);
     }
-    return Array.from(map.entries()).sort((a,b) => new Date(a[0]) - new Date(b[0]));
-  }, [filteredAppointments]);
+    return Array.from(map.entries()).sort((a,b) => {
+      const diff = new Date(a[0]) - new Date(b[0]);
+      return descending ? -diff : diff;
+    });
+  };
 
   if (!user) return <div className="p-6">Please login.</div>;
 
   // Build unique patients list
-  const patients = useMemo(() => {
+const patients = useMemo(() => {
     const map = new Map();
     for (const a of appointments) {
       const key = a.patientUid || a.patientEmail;
@@ -164,10 +221,12 @@ const DoctorDashboard = () => {
 
       <div className="tabs tabs-boxed mb-4">
         <button className={`tab ${tab==='schedule'?'tab-active':''}`} onClick={() => setTab('schedule')}>Schedule</button>
+        <button className={`tab ${tab==='pending'?'tab-active':''}`} onClick={() => setTab('pending')}>Pending</button>
+        <button className={`tab ${tab==='history'?'tab-active':''}`} onClick={() => setTab('history')}>History</button>
         <button className={`tab ${tab==='patients'?'tab-active':''}`} onClick={() => setTab('patients')}>Patients</button>
       </div>
 
-      {tab === 'schedule' && (
+      {(tab === 'schedule' || tab === 'history' || tab === 'pending') && (
         <>
           <div className="flex flex-wrap gap-3 items-center mb-4">
             <select className="select select-bordered" value={view} onChange={e => setView(e.target.value)}>
@@ -179,11 +238,24 @@ const DoctorDashboard = () => {
               <input type="date" className="input input-bordered" value={date} onChange={e => setDate(e.target.value)} />
             )}
             <select className="select select-bordered" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-              <option value="all">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="accepted">Accepted</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
+              {tab === 'history' ? (
+                <>
+                  <option value="all">All History</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="no-show">No-show</option>
+                </>
+              ) : tab === 'pending' ? (
+                <>
+                  <option value="all">All Pending</option>
+                  <option value="pending">Pending</option>
+                </>
+              ) : (
+                <>
+                  <option value="all">All Status</option>
+                  <option value="accepted">Accepted</option>
+                </>
+              )}
             </select>
             <button 
               className="btn btn-sm btn-outline" 
@@ -200,111 +272,88 @@ const DoctorDashboard = () => {
             )}
           </div>
           
-          {/* Show pending appointments count */}
-          {statusFilter === 'all' && appointments.filter(a => a.status === 'pending').length > 0 && (
-            <div className="alert alert-warning mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" className="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <span>
-                You have <strong>{appointments.filter(a => a.status === 'pending').length}</strong> pending appointment(s) waiting for your approval.
-                <button 
-                  className="btn btn-sm btn-outline ml-2" 
-                  onClick={() => setStatusFilter('pending')}
-                >
-                  View Pending
-                </button>
-              </span>
-            </div>
-          )}
-
           {loading && <div>Loading...</div>}
           {error && <div className="text-red-500">{error}</div>}
-          {!loading && grouped.length === 0 && <div>No appointments in selected range.</div>}
 
-          {grouped.map(([day, list]) => (
-            <div key={day} className="mb-6 bg-white rounded-xl p-4 shadow">
-              <h3 className="font-semibold mb-3">{day}</h3>
-              <div className="space-y-3">
-                {list.map(a => (
-                  <div key={a._id} className="border rounded p-3 flex flex-col gap-3">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div>
-                        <div className="font-medium">{a.timeSlot} — {a.patientEmail || a.patientUid}</div>
-                        <div className="text-sm opacity-70">Status: {a.status} | Visit: {a.visitStatus}</div>
-                        {a.reason && <div className="text-sm">Reason: {a.reason}</div>}
-                        {a.notes && <div className="text-sm">Notes: {a.notes}</div>}
-                        {a.diagnosis && <div className="text-sm">Diagnosis: {a.diagnosis}</div>}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {a.status === 'pending' && (
-                          <button className="btn btn-sm btn-primary" onClick={() => onAccept(a._id)}>Accept</button>
-                        )}
-                        {a.status !== 'cancelled' && (
-                          <button className="btn btn-sm" onClick={() => {
-                            const d = prompt('New date (YYYY-MM-DD):');
-                            const t = d ? prompt('New time slot (e.g., 10:30 AM):') : '';
-                            if (d && t) onReschedule(a._id, new Date(d).toISOString(), t);
-                          }}>Reschedule</button>
-                        )}
-                        {a.status !== 'cancelled' && (
-                          <button className="btn btn-sm btn-error" onClick={() => onCancel(a._id)}>Cancel</button>
-                        )}
-                        <button className="btn btn-sm btn-success" onClick={() => {
-                          const notes = prompt('Consultation notes (optional):') || '';
-                          const diagnosis = prompt('Diagnosis (optional):') || '';
-                          onVisit(a._id, 'checked', notes, diagnosis);
-                        }}>Mark Checked</button>
-                        <button className="btn btn-sm" onClick={() => onVisit(a._id, 'no-show')}>No-show</button>
-                      </div>
-                    </div>
-                    {/* File Management Section */}
-                    <div className="border-t pt-3">
-                      <div className="text-sm font-medium mb-2">Files</div>
-                      <div className="space-y-2">
-                        {/* Prescriptions */}
-                        <div>
-                          <div className="text-xs opacity-70 mb-1">Prescriptions</div>
-                          {a.prescriptions && a.prescriptions.length > 0 ? (
-                            <div className="flex flex-wrap gap-2 mb-2">
-                              {a.prescriptions.map((f, idx) => (
-                                f.mimetype.startsWith('image/') ? (
-                                  <img key={idx} src={`data:${f.mimetype};base64,${f.data}`} alt={f.filename} className="w-16 h-16 object-cover border rounded" />
-                                ) : (
-                                  <a key={idx} href={`data:${f.mimetype};base64,${f.data}`} download={f.filename} className="btn btn-xs btn-outline">{f.filename}</a>
-                                )
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="text-xs opacity-50 mb-2">No prescriptions uploaded</div>
-                          )}
-                          <input type="file" className="file-input file-input-bordered file-input-xs" onChange={(e) => { if (e.target.files[0]) uploadFile(a._id, 'prescriptions', e.target.files[0]); }} />
-                        </div>
-                        {/* Lab Reports */}
-                        <div>
-                          <div className="text-xs opacity-70 mb-1">Lab Reports</div>
-                          {a.labReports && a.labReports.length > 0 ? (
-                            <div className="flex flex-wrap gap-2 mb-2">
-                              {a.labReports.map((f, idx) => (
-                                f.mimetype.startsWith('image/') ? (
-                                  <img key={idx} src={`data:${f.mimetype};base64,${f.data}`} alt={f.filename} className="w-16 h-16 object-cover border rounded" />
-                                ) : (
-                                  <a key={idx} href={`data:${f.mimetype};base64,${f.data}`} download={f.filename} className="btn btn-xs btn-outline">{f.filename}</a>
-                                )
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="text-xs opacity-50 mb-2">No lab reports uploaded</div>
-                          )}
-                          <input type="file" className="file-input file-input-bordered file-input-xs" onChange={(e) => { if (e.target.files[0]) uploadFile(a._id, 'reports', e.target.files[0]); }} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+          {tab === 'pending' && (
+            <>
+              <h3 className="text-xl font-semibold mb-2">Pending Requests</h3>
+              {pendingAppointments.length === 0 && <div className="mb-4">No pending requests.</div>}
+              {groupByDate(filteredAppointments, { descending: true }).map(([day, list]) => (
+                <AppointmentGroup
+                  key={day}
+                  day={day}
+                  list={list}
+                  canFullManage
+                  allowVisit={false}
+                  onAccept={onAccept}
+                  onReschedule={onReschedule}
+                  onCancel={onCancel}
+                  onVisit={onVisit}
+                  uploadFile={uploadFile}
+                />
+              ))}
+            </>
+          )}
+
+          {tab === 'schedule' && (
+            <>
+              <h3 className="text-xl font-semibold mb-2">Today's Appointments</h3>
+              {todayAppointments.length === 0 && <div className="mb-4">No appointments today.</div>}
+              {groupByDate(todayAppointments).map(([day, list]) => (
+                <AppointmentGroup
+                  key={day}
+                  day={day}
+                  list={list}
+                  canFullManage
+                  onAccept={onAccept}
+                  onReschedule={onReschedule}
+                  onCancel={onCancel}
+                  onVisit={onVisit}
+                  uploadFile={uploadFile}
+                />
+              ))}
+
+              <div className="mt-6">
+                <h3 className="text-xl font-semibold mb-2">Upcoming Schedule</h3>
+                {upcomingAppointments.length === 0 && <div>No upcoming appointments.</div>}
+              {groupByDate(upcomingAppointments, { descending: true }).map(([day, list]) => (
+                <AppointmentGroup
+                  key={day}
+                  day={day}
+                  list={list}
+                    canFullManage={false}
+                    onAccept={onAccept}
+                    onReschedule={onReschedule}
+                    onCancel={onCancel}
+                    onVisit={onVisit}
+                    uploadFile={uploadFile}
+                  />
                 ))}
               </div>
-            </div>
-          ))}
+            </>
+          )}
+
+          {tab === 'history' && (
+            <>
+              {!loading && historyAppointments.length === 0 && <div>No appointment history in selected range.</div>}
+              {groupByDate(filteredAppointments, { descending: true }).map(([day, list]) => (
+                <AppointmentGroup
+                  key={day}
+                  day={day}
+                  list={list}
+                  canFullManage={false}
+                  showFiles={false}
+                  allowRescheduleCancelled
+                  onAccept={onAccept}
+                  onReschedule={onReschedule}
+                  onCancel={null}
+                  onVisit={onVisit}
+                  uploadFile={uploadFile}
+                />
+              ))}
+            </>
+          )}
 
           <div className="bg-white rounded-xl p-4 shadow">
             <h3 className="font-semibold mb-3">Availability & Schedule</h3>
@@ -332,6 +381,108 @@ const DoctorDashboard = () => {
     </div>
   );
 };
+
+const AppointmentGroup = ({ day, list, canFullManage, onAccept, onReschedule, onCancel, onVisit, uploadFile, showFiles = true, allowRescheduleCancelled = false, allowVisit = true }) => (
+  <div className="mb-6 bg-white rounded-xl p-4 shadow">
+    <h3 className="font-semibold mb-3">{day}</h3>
+    <div className="space-y-3">
+      {list.map(a => (
+        <div key={a._id} className="border rounded p-3 flex flex-col gap-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div className="font-medium">{a.timeSlot} — {a.patientEmail || a.patientUid}</div>
+              <div className="text-sm opacity-70">Status: {a.status} | Visit: {a.visitStatus}</div>
+              {a.reason && <div className="text-sm">Reason: {a.reason}</div>}
+              {a.notes && <div className="text-sm">Notes: {a.notes}</div>}
+              {a.diagnosis && <div className="text-sm">Diagnosis: {a.diagnosis}</div>}
+            </div>
+            {canFullManage ? (
+              <div className="flex flex-wrap gap-2">
+                {a.status === 'pending' && (
+                  <button className="btn btn-sm btn-primary" onClick={() => onAccept(a._id)}>Accept</button>
+                )}
+                {a.status !== 'cancelled' && (
+                  <button className="btn btn-sm" onClick={() => {
+                    const d = prompt('New date (YYYY-MM-DD):');
+                    const t = d ? prompt('New time slot (e.g., 10:30 AM):') : '';
+                    if (d && t) onReschedule(a._id, new Date(d).toISOString(), t);
+                  }}>Reschedule</button>
+                )}
+                {a.status !== 'cancelled' && (
+                  <button className="btn btn-sm btn-error" onClick={() => onCancel(a._id)}>Cancel</button>
+                )}
+                {allowVisit && (
+                  <>
+                    <button className="btn btn-sm btn-success" onClick={() => {
+                      const notes = prompt('Consultation notes (optional):') || '';
+                      const diagnosis = prompt('Diagnosis (optional):') || '';
+                      onVisit(a._id, 'checked', notes, diagnosis);
+                    }}>Mark Checked</button>
+                    <button className="btn btn-sm" onClick={() => onVisit(a._id, 'no-show')}>No-show</button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(onReschedule && (allowRescheduleCancelled || a.status !== 'cancelled')) && (
+                  <button className="btn btn-sm" onClick={() => {
+                    const d = prompt('New date (YYYY-MM-DD):');
+                    const t = d ? prompt('New time slot (e.g., 10:30 AM):') : '';
+                    if (d && t) onReschedule(a._id, new Date(d).toISOString(), t);
+                  }}>Reschedule</button>
+                )}
+                {a.status !== 'cancelled' && onCancel && (
+                  <button className="btn btn-sm btn-error" onClick={() => onCancel(a._id)}>Cancel</button>
+                )}
+              </div>
+            )}
+          </div>
+            {showFiles && canFullManage && a.status !== 'pending' && (
+            <div className="border-t pt-3">
+              <div className="text-sm font-medium mb-2">Files</div>
+              <div className="space-y-2">
+                <div>
+                  <div className="text-xs opacity-70 mb-1">Prescriptions</div>
+                  {a.prescriptions && a.prescriptions.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {a.prescriptions.map((f, idx) => (
+                        f.mimetype.startsWith('image/') ? (
+                          <img key={idx} src={`data:${f.mimetype};base64,${f.data}`} alt={f.filename} className="w-16 h-16 object-cover border rounded" />
+                        ) : (
+                          <a key={idx} href={`data:${f.mimetype};base64,${f.data}`} download={f.filename} className="btn btn-xs btn-outline">{f.filename}</a>
+                        )
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs opacity-50 mb-2">No prescriptions uploaded</div>
+                  )}
+                  <input type="file" className="file-input file-input-bordered file-input-xs" onChange={(e) => { if (e.target.files[0]) uploadFile(a._id, 'prescriptions', e.target.files[0]); }} />
+                </div>
+                <div>
+                  <div className="text-xs opacity-70 mb-1">Lab Reports</div>
+                  {a.labReports && a.labReports.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {a.labReports.map((f, idx) => (
+                        f.mimetype.startsWith('image/') ? (
+                          <img key={idx} src={`data:${f.mimetype};base64,${f.data}`} alt={f.filename} className="w-16 h-16 object-cover border rounded" />
+                        ) : (
+                          <a key={idx} href={`data:${f.mimetype};base64,${f.data}`} download={f.filename} className="btn btn-xs btn-outline">{f.filename}</a>
+                        )
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs opacity-50 mb-2">No lab reports uploaded</div>
+                  )}
+                  <input type="file" className="file-input file-input-bordered file-input-xs" onChange={(e) => { if (e.target.files[0]) uploadFile(a._id, 'reports', e.target.files[0]); }} />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 const ScheduleEditor = () => {
   const { user } = useAuth();
@@ -411,6 +562,32 @@ const PatientCard = ({ patient, appointments, onFilter }) => {
   const [showHistory, setShowHistory] = useState(false);
   const [patientProfile, setPatientProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const sortedAppointments = useMemo(
+    () => [...appointments].sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate)),
+    [appointments]
+  );
+
+  const downloadFile = (file) => {
+    try {
+      const byteCharacters = atob(file.data);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: file.mimetype || 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.filename || 'file';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      window.open(`data:${file.mimetype};base64,${file.data}`, '_blank');
+    }
+  };
 
   const loadPatientProfile = async () => {
     if (patientProfile || loadingProfile) return;
@@ -482,13 +659,41 @@ const PatientCard = ({ patient, appointments, onFilter }) => {
               <div className="mt-3">
                 <span className="font-semibold">Previous Appointments with You:</span>
                 <div className="mt-2 space-y-2">
-                  {appointments.map(apt => (
+                  {sortedAppointments.map(apt => (
                     <div key={apt._id} className="p-2 bg-gray-50 rounded text-xs">
                       <div>{new Date(apt.appointmentDate).toLocaleDateString()} at {apt.timeSlot}</div>
                       {apt.reason && <div>Reason: {apt.reason}</div>}
                       {apt.notes && <div>Notes: {apt.notes}</div>}
                       {apt.diagnosis && <div>Diagnosis: {apt.diagnosis}</div>}
                       <div className="text-xs opacity-70">Status: {apt.status}</div>
+                      {(apt.prescriptions?.length || apt.labReports?.length) && (
+                        <div className="mt-1 space-y-1">
+                          {apt.prescriptions?.length > 0 && (
+                            <div>
+                              <div className="font-semibold">Prescriptions</div>
+                              <div className="flex flex-wrap gap-2 mt-1">
+                                {apt.prescriptions.map((f, idx) => (
+                                  <button key={idx} type="button" className="btn btn-ghost btn-xs border" onClick={() => downloadFile(f)}>
+                                    {f.filename || 'Prescription'}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {apt.labReports?.length > 0 && (
+                            <div>
+                              <div className="font-semibold">Lab Reports</div>
+                              <div className="flex flex-wrap gap-2 mt-1">
+                                {apt.labReports.map((f, idx) => (
+                                  <button key={idx} type="button" className="btn btn-ghost btn-xs border" onClick={() => downloadFile(f)}>
+                                    {f.filename || 'Report'}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

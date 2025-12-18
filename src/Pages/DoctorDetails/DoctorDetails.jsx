@@ -261,8 +261,8 @@ const DoctorDetails = () => {
             });
             if (!res.ok) throw new Error('Failed to create appointment');
             const appointmentData = await res.json();
-            toast.success(`Your appointment with ${name} has been scheduled successfully.`);
-            setTimeout(() => navigate('/appointment-confirmation', { 
+            toast.success(`Your appointment request with ${name} was sent.`);
+            setTimeout(() => navigate(`/appointment-confirmation?appointmentId=${appointmentData._id}`, { 
                 state: { 
                     appointment: {
                         ...appointmentData,
@@ -361,11 +361,12 @@ const DoctorDetails = () => {
                         <div className=' border-b-2 border-dashed border-black/20 w-full my-3'></div>
                         <p className='flex gap-2 font-medium text-16px md:text-[18px] opacity-70  items-center'><PiTrademarkRegisteredLight size={30} />Reg No: {registration_number}</p>
                         <div className=' border-b-2 border-dashed border-black/20 w-full my-4'></div>
-                        <p className='flex flex-col md:flex-row gap-2 items-center mb-3'><span className='font-bold'>Availability:</span>
+                        <div className='flex flex-col md:flex-row gap-2 items-center mb-3'>
+                            <span className='font-bold'>Availability:</span>
                             {
                                 available_days.map((availableDay, index) => <AvailableDay key={index} availableDay={availableDay}></AvailableDay>)
                             }
-                        </p>
+                        </div>
                         <p className='lg:flex lg:items-center'>
                             <span className='font-extrabold mr-2'>Consultation Fee: </span><span className='font-extrabold text-[#176AE5] mr-1'>Taka : {fee}</span> <span className='font-medium opacity-70 mr-1'> (incl. Vat) </span> <span className='font-medium text-[#176AE5]'>Per consultation</span>
                         </p>

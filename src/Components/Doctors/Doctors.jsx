@@ -15,6 +15,14 @@ const Doctors = () => {
         day: '',
         searchQuery: ''
     });
+    const [draftFilters, setDraftFilters] = useState({
+        speciality: '',
+        city: '',
+        minFee: '',
+        maxFee: '',
+        day: '',
+        searchQuery: ''
+    });
 
     const specialities = ['Cardiologist', 'Dentist', 'Pediatrician', 'General Physician', 'Orthopedic Surgeon', 'Dermatologist', 'Neurologist', 'Psychiatrist'];
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -24,7 +32,7 @@ const Doctors = () => {
             setLoading(true);
             const params = new URLSearchParams();
             if (filters.speciality) params.append('speciality', filters.speciality);
-            if (filters.city) params.append('city', filters.city);
+            if (filters.city) params.append('city', filters.city.trim());
             if (filters.minFee) params.append('minFee', filters.minFee);
             if (filters.maxFee) params.append('maxFee', filters.maxFee);
             if (filters.day) params.append('day', filters.day);
@@ -56,6 +64,8 @@ const Doctors = () => {
 
     const applyFilters = () => {
         let filtered = [...doctors];
+        const minFee = filters.minFee ? Number(filters.minFee) : null;
+        const maxFee = filters.maxFee ? Number(filters.maxFee) : null;
         
         // Apply search query filter (search in name, speciality, hospital)
         if (filters.searchQuery) {
@@ -66,16 +76,42 @@ const Doctors = () => {
                 doctor.hospital?.toLowerCase().includes(query)
             );
         }
+
+        // Client-side city filter (case-insensitive, trim)
+        if (filters.city) {
+            const city = filters.city.trim().toLowerCase();
+            filtered = filtered.filter(doctor => doctor.location?.city?.toLowerCase() === city);
+        }
+
+        // Client-side fee filters
+        if (minFee !== null) {
+            filtered = filtered.filter(doctor => Number(doctor.fee || 0) >= minFee);
+        }
+        if (maxFee !== null) {
+            filtered = filtered.filter(doctor => Number(doctor.fee || 0) <= maxFee);
+        }
         
         setFilteredDoctors(filtered);
     };
 
     const handleFilterChange = (key, value) => {
-        setFilters(prev => ({ ...prev, [key]: value }));
+        setDraftFilters(prev => ({ ...prev, [key]: value }));
+    };
+
+    const applyFilterChanges = () => {
+        setFilters(draftFilters);
     };
 
     const clearFilters = () => {
         setFilters({
+            speciality: '',
+            city: '',
+            minFee: '',
+            maxFee: '',
+            day: '',
+            searchQuery: ''
+        });
+        setDraftFilters({
             speciality: '',
             city: '',
             minFee: '',
@@ -104,13 +140,6 @@ const Doctors = () => {
         </div>
     );
 
-    if (!doctors.length) return (
-        <div className="text-center py-8">
-            <p className="text-gray-600">No doctors available at the moment.</p>
-            <p className="text-sm text-gray-500 mt-2">Check back later or contact support for assistance.</p>
-        </div>
-    );
-
     const visibleDoctors = showAll ? filteredDoctors : filteredDoctors.slice(0, 6);
 
     const handleToggle = () => {
@@ -123,7 +152,10 @@ const Doctors = () => {
             <div className='bg-white rounded-2xl p-6 mb-8 shadow-sm'>
                 <div className='flex flex-wrap items-center justify-between gap-4 mb-4'>
                     <h3 className='font-bold text-xl'>Search & Filter Doctors</h3>
-                    <button onClick={clearFilters} className='btn btn-sm btn-outline'>Clear Filters</button>
+                    <div className="flex gap-2">
+                        <button onClick={applyFilterChanges} className='btn btn-sm btn-primary'>Apply Filters</button>
+                        <button onClick={clearFilters} className='btn btn-sm btn-outline'>Clear Filters</button>
+                    </div>
                 </div>
                 
                 {/* Search Bar */}
@@ -132,8 +164,11 @@ const Doctors = () => {
                         type="text" 
                         placeholder="Search by name, specialty, or hospital..." 
                         className="input input-bordered w-full"
-                        value={filters.searchQuery}
-                        onChange={(e) => handleFilterChange('searchQuery', e.target.value)}
+                        value={draftFilters.searchQuery}
+                        onChange={(e) => {
+                            handleFilterChange('searchQuery', e.target.value);
+                            setFilters(prev => ({ ...prev, searchQuery: e.target.value }));
+                        }}
                     />
                 </div>
 
@@ -143,7 +178,7 @@ const Doctors = () => {
                         <label className='label'>Specialization</label>
                         <select 
                             className='select select-bordered w-full'
-                            value={filters.speciality}
+                            value={draftFilters.speciality}
                             onChange={(e) => handleFilterChange('speciality', e.target.value)}
                         >
                             <option value=''>All Specializations</option>
@@ -159,7 +194,7 @@ const Doctors = () => {
                             type="text" 
                             placeholder="Enter city"
                             className="input input-bordered w-full"
-                            value={filters.city}
+                            value={draftFilters.city}
                             onChange={(e) => handleFilterChange('city', e.target.value)}
                         />
                     </div>
@@ -170,7 +205,7 @@ const Doctors = () => {
                             type="number" 
                             placeholder="Min"
                             className="input input-bordered w-full"
-                            value={filters.minFee}
+                            value={draftFilters.minFee}
                             onChange={(e) => handleFilterChange('minFee', e.target.value)}
                         />
                     </div>
@@ -181,7 +216,7 @@ const Doctors = () => {
                             type="number" 
                             placeholder="Max"
                             className="input input-bordered w-full"
-                            value={filters.maxFee}
+                            value={draftFilters.maxFee}
                             onChange={(e) => handleFilterChange('maxFee', e.target.value)}
                         />
                     </div>
@@ -190,7 +225,7 @@ const Doctors = () => {
                         <label className='label'>Available Day</label>
                         <select 
                             className='select select-bordered w-full'
-                            value={filters.day}
+                            value={draftFilters.day}
                             onChange={(e) => handleFilterChange('day', e.target.value)}
                         >
                             <option value=''>Any Day</option>
