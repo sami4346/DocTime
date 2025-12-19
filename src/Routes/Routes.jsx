@@ -19,6 +19,8 @@ import AppointmentConfirmation from '../Pages/AppointmentConfirmation/Appointmen
 import ForgotPassword from '../Pages/ForgotPassword/ForgotPassword';
 import ContactUs from '../Pages/ContactUs/ContactUs';
 import Notifications from '../Components/Notifications/Notifications';
+import SymptomChecker from '../Pages/SymptomChecker/SymptomChecker';
+import Emergency from '../Pages/Emergency';
 
 const router = createBrowserRouter([
     {
@@ -92,6 +94,10 @@ const router = createBrowserRouter([
                 Component: ContactUs
             },
             {
+                path: "/symptom-checker",
+                Component: SymptomChecker
+            },
+            {
                 path: "/appointment-confirmation",
                 element: (
                     <ProtectedRoute>
@@ -119,6 +125,10 @@ const router = createBrowserRouter([
                         <DoctorDashboard />
                     </RoleProtectedRoute>
                 )
+            },
+            {
+                path: "/emergency",
+                Component: Emergency
             },
         ]
     }

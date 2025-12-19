@@ -1,9 +1,11 @@
 import React from 'react';
 import { PiTrademarkRegisteredLight } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
+import { getDoctorAvatar } from '../../utils/doctorAvatar';
 
 const Doctor = ({ doctor }) => {
-    const { image, name, experience, education, speciality, hospital, registration_number, available_days } = doctor;
+    const { name, experience, education, speciality, hospital, registration_number, available_days } = doctor;
+    const avatar = getDoctorAvatar(doctor);
 
     const today = new Date().toLocaleString('en-US', { weekday: 'long' });
     const isAvailable = available_days.includes(today);
@@ -12,13 +14,14 @@ const Doctor = ({ doctor }) => {
         <div>
             <div className="card bg-base-100 w-80 md:w-96 shadow-sm p-8 rounded-2xl">
                 <figure className='rounded-2xl'>
-                    <img
-                        className='w-full h-[248px] rounded-2xl object-cover'
-                        src={image && image.startsWith('data:') ? image : (image || "/images/default-doctor.png")}
-                        alt={name}
-                        onError={(e) => {
-                            e.target.src = "/images/default-doctor.png";
-                        }}/>
+                        <img
+                            className='w-full h-[248px] rounded-2xl object-cover'
+                            src={avatar}
+                            alt={name}
+                            onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src = getDoctorAvatar({ gender: doctor.gender });
+                            }}/>
                 </figure>
                 <div className="card-body p-0 mt-3">
                     <div className='flex gap-2 mb-2'>

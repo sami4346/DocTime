@@ -13,6 +13,7 @@ const Profile = () => {
     const [isExistingDoctor, setIsExistingDoctor] = useState(false);
     const [doctorForm, setDoctorForm] = useState({
         name: '',
+        gender: '',
         education: '',
         speciality: '',
         experience: '',
@@ -94,6 +95,7 @@ const Profile = () => {
                         education: doctorData.education || '',
                         speciality: doctorData.speciality || '',
                         experience: doctorData.experience || '',
+                        gender: doctorData.gender || '',
                         registration_number: doctorData.registration_number || '',
                         fee: doctorData.fee || '',
                         hospital: doctorData.hospital || '',
@@ -228,6 +230,7 @@ const Profile = () => {
                 education: doctorForm.education,
                 speciality: doctorForm.speciality,
                 experience: doctorForm.experience,
+                gender: doctorForm.gender || undefined,
                 fee: doctorForm.fee ? Number(doctorForm.fee) : undefined,
                 hospital: doctorForm.hospital,
                 phone: doctorForm.phone,
@@ -390,6 +393,21 @@ const Profile = () => {
                                     <div>
                                         <label className="block text-sm font-medium">Full Name</label>
                                         <input name="name" value={doctorForm.name} onChange={handleDoctorFormChange} className="input input-bordered w-full" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium">Gender</label>
+                                        <select
+                                            name="gender"
+                                            value={doctorForm.gender}
+                                            onChange={handleDoctorFormChange}
+                                            className="select select-bordered w-full"
+                                        >
+                                            <option value="">Select gender</option>
+                                            <option value="male">Male</option>
+                                            <option value="female">Female</option>
+                                            <option value="other">Other / Prefer not to say</option>
+                                        </select>
+                                        <p className="text-xs text-gray-500">Used to choose the correct default avatar if no photo is uploaded.</p>
                                     </div>
                                     <div className="flex flex-col gap-2">
                                         <label className="block text-sm font-medium">Profile Image</label>

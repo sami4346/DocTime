@@ -46,13 +46,14 @@ const Navbar = () => {
         {isDoctor && (
             <NavLink to="/doctor/dashboard" className={({ isActive }) => (isActive ? 'border-b-3 border-[#176AE5] pb-1' : '')}><li className='font-medium'>Doctor Dashboard</li></NavLink>
         )}
+        <NavLink to="/symptom-checker" className={({ isActive }) => (isActive ? 'border-b-3 border-[#176AE5] pb-1' : '')}><li className='font-medium'>AI Health Check</li></NavLink>
         <NavLink to="/blogs" className={({ isActive }) => (isActive ? 'border-b-3 border-[#176AE5] pb-1' : '')}><li className='font-medium'>Blogs</li></NavLink>
         <NavLink to="/contactUs" className={({ isActive }) => (isActive ? 'border-b-3 border-[#176AE5] pb-1' : '')}><li className='font-medium'>Contact Us</li></NavLink>
     </>
 
     return (
-        <div className="navbar lg:w-4/5 mx-auto py-5 mb-5">
-            <div className="navbar-start">
+        <div className="navbar w-full px-4 py-5 mb-5">
+            <div className="navbar-start ml-0 pl-0">
                 <div className="dropdown">
                     <div tabIndex={0} role="button" className="btn btn-ghost lg:hidden">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h8m-8 6h16" /> </svg>
@@ -66,7 +67,7 @@ const Navbar = () => {
                 </div>
                 <div className='flex items-center'>
                     <img className='hidden md:block lg:h-[46px] lg:w-[46px]' src="logo.png" alt="Logo" />
-                    <a className="btn btn-ghost text-[32px] font-extrabold hover:bg-[#176AE5] hover:text-white ">DocTime</a>
+                    <a className="btn btn-ghost text-[32px] font-extrabold hover:bg-[#176AE5] hover:text-white ">CareTime</a>
                 </div>
             </div>
             {/* Large Device */}
@@ -103,7 +104,7 @@ const Navbar = () => {
                                 <li><button onClick={handleLogout}>Logout</button></li>
                             </ul>
                         </div>
-                        <a className="btn bg-[#176AE5] text-white font-bold lg:text-[20px] rounded-full lg:px-[30px] lg:py-[20px] transition hover:bg-[#EFEFEF] hover:text-[#176AE5] duration-300 hover:border-3 hover:border-[#176AE5]">Emergency</a>
+                        <NavLink to="/emergency" className="btn bg-[#176AE5] text-white font-bold lg:text-[20px] rounded-full lg:px-[30px] lg:py-[20px] transition hover:bg-[#EFEFEF] hover:text-[#176AE5] duration-300 hover:border-3 hover:border-[#176AE5]">Emergency</NavLink>
                     </>
                 ) : (
                     <>

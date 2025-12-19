@@ -31,6 +31,7 @@ const Doctor = require('./models/Doctor');
 const Review = require('./models/Review');
 const Appointment = require('./models/Appointment');
 const ContactMessage = require('./models/ContactMessage');
+const SymptomCheck = require('./models/SymptomCheck');
 
 // Simple revoke guard based on stored user record
 async function assertNotRevoked(uid, res) {
@@ -52,27 +53,202 @@ const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/doctime';
 console.log('Attempting to connect to MongoDB...');
 mongoose.connect(mongoUri).then(() => {
     console.log('Connected to MongoDB');
-    // Add some initial doctor data if none exists
-    Doctor.countDocuments().then(count => {
-        if (count === 0) {
-            Doctor.create([
-                {
-                    uid: 'doc1',
-                    image: "https://res.cloudinary.com/dsehrbpom/image/upload/v1757352021/doctor-1_gkfk8i.jpg",
-                    name: "Dr. Ayaan Khan",
-                    education: "MBBS, MD",
-                    speciality: "Cardiologist",
-                    experience: "12+ years",
-                    registration_number: "REG-2025001",
-                    fee: 300,
-                    hospital: "Lifeline Heart Institute",
-                    available_days: ["Monday", "Wednesday", "Friday"],
-                    isVerified: true,
-                    email: "ayaan.khan@example.com",
-                    phone: "+880123456789"
-                }
-            ]).then(() => console.log('Added initial doctor data'))
-              .catch(err => console.error('Error adding initial data:', err));
+    // Ensure demo doctors exist (idempotent so it won't overwrite real data)
+    const sampleDoctors = [
+        {
+            uid: 'doc1',
+            image: "https://res.cloudinary.com/dsehrbpom/image/upload/v1757352021/doctor-1_gkfk8i.jpg",
+            name: "Dr. Ayaan Khan",
+            gender: "male",
+            education: "MBBS, MD",
+            speciality: "Cardiologist",
+            experience: "12+ years",
+            registration_number: "REG-2025001",
+            fee: 300,
+            hospital: "Lifeline Heart Institute",
+            available_days: ["Monday", "Wednesday", "Friday"],
+            isVerified: true,
+            email: "ayaan.khan@example.com",
+            phone: "+880123456789",
+            location: { clinicName: "Lifeline Heart Institute", city: "Dhaka", address: "House 12, Road 4, Dhanmondi" }
+        },
+        {
+            uid: 'doc2',
+            image: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Riya Sen",
+            gender: "female",
+            education: "MBBS, FCPS (Medicine)",
+            speciality: "General Physician",
+            experience: "10+ years",
+            registration_number: "REG-2025002",
+            fee: 200,
+            hospital: "Green Valley Medical Center",
+            available_days: ["Monday", "Tuesday", "Thursday"],
+            isVerified: true,
+            email: "riya.sen@example.com",
+            phone: "+8801987654321",
+            location: { clinicName: "Green Valley Medical Center", city: "Dhaka", address: "21 Green Road, Dhaka" }
+        },
+        {
+            uid: 'doc3',
+            image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Sameera Rahman",
+            gender: "female",
+            education: "MBBS, MD (Dermatology)",
+            speciality: "Dermatologist",
+            experience: "8+ years",
+            registration_number: "REG-2025003",
+            fee: 250,
+            hospital: "Radiant Skin Clinic",
+            available_days: ["Sunday", "Tuesday", "Thursday"],
+            isVerified: true,
+            email: "sameera.rahman@example.com",
+            phone: "+8801765432109",
+            location: { clinicName: "Radiant Skin Clinic", city: "Chattogram", address: "88 Ocean View, Chattogram" }
+        },
+        {
+            uid: 'doc4',
+            image: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Neil Chatterjee",
+            gender: "male",
+            education: "MBBS, MD (Neurology)",
+            speciality: "Neurologist",
+            experience: "14+ years",
+            registration_number: "REG-2025004",
+            fee: 400,
+            hospital: "Apex Neuro Center",
+            available_days: ["Monday", "Wednesday", "Saturday"],
+            isVerified: true,
+            email: "neil.chatterjee@example.com",
+            phone: "+8801770011223",
+            location: { clinicName: "Apex Neuro Center", city: "Dhaka", address: "15 Banani, Dhaka" }
+        },
+        {
+            uid: 'doc5',
+            image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Farhana Islam",
+            gender: "female",
+            education: "MBBS, FCPS (Pediatrics)",
+            speciality: "Pediatrician",
+            experience: "9+ years",
+            registration_number: "REG-2025005",
+            fee: 220,
+            hospital: "Sunrise Children's Hospital",
+            available_days: ["Sunday", "Tuesday", "Friday"],
+            isVerified: true,
+            email: "farhana.islam@example.com",
+            phone: "+8801999887766",
+            location: { clinicName: "Sunrise Children's Hospital", city: "Sylhet", address: "5 Lake Road, Sylhet" }
+        },
+        {
+            uid: 'doc6',
+            image: "https://images.unsplash.com/photo-1544723795-3fb6469f5b39?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Arif Chowdhury",
+            gender: "male",
+            education: "MBBS, MS (Orthopedics)",
+            speciality: "Orthopedic Surgeon",
+            experience: "11+ years",
+            registration_number: "REG-2025006",
+            fee: 350,
+            hospital: "Prime Orthopedic Center",
+            available_days: ["Monday", "Thursday", "Saturday"],
+            isVerified: true,
+            email: "arif.chowdhury@example.com",
+            phone: "+8801555123456",
+            location: { clinicName: "Prime Orthopedic Center", city: "Dhaka", address: "42 Gulshan Ave, Dhaka" }
+        },
+        {
+            uid: 'doc7',
+            image: "https://images.unsplash.com/photo-1550831107-1553da8c8464?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Meher Ali",
+            gender: "female",
+            education: "MBBS, MD (Psychiatry)",
+            speciality: "Psychiatrist",
+            experience: "13+ years",
+            registration_number: "REG-2025007",
+            fee: 320,
+            hospital: "MindCare Wellness",
+            available_days: ["Tuesday", "Thursday", "Saturday"],
+            isVerified: true,
+            email: "meher.ali@example.com",
+            phone: "+8801444555666",
+            location: { clinicName: "MindCare Wellness", city: "Rajshahi", address: "12 College Road, Rajshahi" }
+        },
+        {
+            uid: 'doc8',
+            image: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Tanvir Hasan",
+            gender: "male",
+            education: "MBBS, MD (Gastroenterology)",
+            speciality: "Gastroenterologist",
+            experience: "10+ years",
+            registration_number: "REG-2025008",
+            fee: 280,
+            hospital: "Digestive Health Institute",
+            available_days: ["Sunday", "Tuesday", "Thursday"],
+            isVerified: true,
+            email: "tanvir.hasan@example.com",
+            phone: "+8801333222111",
+            location: { clinicName: "Digestive Health Institute", city: "Dhaka", address: "9 Panthapath, Dhaka" }
+        },
+        {
+            uid: 'doc9',
+            image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Nabila Karim",
+            gender: "female",
+            education: "MBBS, MD (Pulmonology)",
+            speciality: "Pulmonologist",
+            experience: "7+ years",
+            registration_number: "REG-2025009",
+            fee: 230,
+            hospital: "Breeze Lungs Clinic",
+            available_days: ["Monday", "Wednesday", "Friday"],
+            isVerified: true,
+            email: "nabila.karim@example.com",
+            phone: "+8801222333444",
+            location: { clinicName: "Breeze Lungs Clinic", city: "Chattogram", address: "77 Port Road, Chattogram" }
+        },
+        {
+            uid: 'doc10',
+            image: "https://images.unsplash.com/photo-1544723795-3fb6469f5b39?auto=format&fit=crop&w=400&q=80",
+            name: "Dr. Prakash Mehta",
+            gender: "male",
+            education: "BDS, MDS (Oral Surgery)",
+            speciality: "Dentist",
+            experience: "15+ years",
+            registration_number: "REG-2025010",
+            fee: 180,
+            hospital: "BrightSmile Dental",
+            available_days: ["Sunday", "Tuesday", "Thursday"],
+            isVerified: true,
+            email: "prakash.mehta@example.com",
+            phone: "+8801666777888",
+            location: { clinicName: "BrightSmile Dental", city: "Dhaka", address: "3 New Baily Road, Dhaka" }
+        }
+    ];
+
+    Doctor.countDocuments().then(async count => {
+        try {
+            await Promise.all(sampleDoctors.map(async (doc) => {
+                // Insert if missing
+                await Doctor.updateOne(
+                    { uid: doc.uid },
+                    { $setOnInsert: doc },
+                    { upsert: true }
+                );
+                // Backfill gender only when it's missing/empty so we don't overwrite real profiles
+                await Doctor.updateOne(
+                    { uid: doc.uid, $or: [{ gender: { $exists: false } }, { gender: '' }] },
+                    { $set: { gender: doc.gender } }
+                );
+            }));
+            if (count === 0) {
+                console.log(`Seeded ${sampleDoctors.length} sample doctors`);
+            } else {
+                console.log(`Ensured ${sampleDoctors.length} sample doctors are available`);
+            }
+        } catch (err) {
+            console.error('Error adding sample doctors:', err);
         }
     });
 })
@@ -743,6 +919,10 @@ app.put('/api/doctors/:uid/schedule', async (req, res) => {
         res.status(500).json({ error: 'Server error' });
     }
 });
+
+// Symptom Checker routes
+const symptomCheckerRoutes = require('./routes/symptomChecker');
+app.use('/api/symptom-checker', symptomCheckerRoutes);
 
 // Contact messages
 app.post('/api/contact', async (req, res) => {

@@ -1,7 +1,7 @@
 [
     {
         "id": 1,
-        "image": "https://res.cloudinary.com/dsehrbpom/image/upload/v1757352021/doctor-1_gkfk8i.jpg",
+        "image": "D:\\DocTime\\public\\images\\default-doctor-male.svg",
         "name": "Dr. Ayaan Khan",
         "education": "MBBS, MD",
         "speciality": "Cardiologist",

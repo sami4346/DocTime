@@ -7,6 +7,7 @@ import AvailableDay from '../../Components/AvailableDay/AvailableDay';
 import { MdErrorOutline, MdStar, MdStarBorder } from 'react-icons/md';
 import { ToastContainer, toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
+import { getDoctorAvatar } from '../../utils/doctorAvatar';
 
 const DoctorDetails = () => {
     const navigate = useNavigate();
@@ -198,7 +199,8 @@ const DoctorDetails = () => {
         );
     }
 
-    const { image, name, education, speciality, hospital, available_days, fee, registration_number, consultationHours, blockedDates } = doctor;
+    const { name, education, speciality, hospital, available_days, fee, registration_number, consultationHours, blockedDates } = doctor;
+    const avatar = getDoctorAvatar(doctor);
 
     const today = new Date().toLocaleString('en-US', { weekday: 'long' });
     const isAvailableToday = available_days.includes(today);
@@ -344,9 +346,13 @@ const DoctorDetails = () => {
                     {/* image container */}
                     <div className="lg:w-1/3 lg:h-auto flex">
                         <img
-                            src={image}
+                            src={avatar}
                             alt="Doctor Image"
                             className="rounded-3xl shadow-sm w-full object-cover lg:h-full"
+                            onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src = getDoctorAvatar({ gender: doctor.gender });
+                            }}
                         />
                     </div>
                     {/* content container */}

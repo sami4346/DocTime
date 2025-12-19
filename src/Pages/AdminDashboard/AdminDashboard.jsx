@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { API_ENDPOINTS, handleApiError } from '../../utils/api';
+import { getDoctorAvatar } from '../../utils/doctorAvatar';
 
 const AdminDashboard = () => {
     const { user } = useAuth();
@@ -242,7 +243,15 @@ const AdminDashboard = () => {
                                 <td className="px-6 py-4 whitespace-nowrap">
                                     <div className="flex items-center">
                                         <div className="flex-shrink-0 h-10 w-10">
-                                            <img className="h-10 w-10 rounded-full" src={doctor.image} alt="" />
+                                            <img
+                                                className="h-10 w-10 rounded-full"
+                                                src={getDoctorAvatar(doctor)}
+                                                alt=""
+                                                onError={(e) => {
+                                                    e.target.onerror = null;
+                                                    e.target.src = getDoctorAvatar({ gender: doctor.gender });
+                                                }}
+                                            />
                                         </div>
                                         <div className="ml-4">
                                             <div className="text-sm font-medium text-gray-900">{doctor.name}</div>

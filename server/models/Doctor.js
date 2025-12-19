@@ -17,6 +17,7 @@ const DoctorSchema = new mongoose.Schema({
     uid: { type: String, required: true, unique: true },
     name: { type: String, required: true },
     image: { type: String },
+    gender: { type: String, enum: ['male', 'female', 'other'], default: 'other' },
     education: { type: String, required: true },
     speciality: { type: String, required: true },
     experience: { type: String, required: true },
